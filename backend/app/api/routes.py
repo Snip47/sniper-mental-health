@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional, List
 import json
-import random
 from app.db.database import get_db
 from app.models.user import User
 from app.models.message import Room, Message
@@ -12,10 +11,10 @@ from app.services.ai_chat import chat_with_ai
 
 router = APIRouter()
 
-AVATARS = ["🌱", "🌸", "🌙", "⭐", "🦋", "🌈", "🕊️", "🌊", "🍃", "✨"]
+AVATARS = ["🌱", "🌸", "🌙", "⭐", "🦋", "🌈", "🕊️", "🌊", "🍃", "✨", "🔥", "💪", "🎯", "🦁", "🐉"]
 
 class JoinRequest(BaseModel):
-    username: Optional[str] = None
+    username: str
 
 class ChatRequest(BaseModel):
     message: str
@@ -65,36 +64,43 @@ def health():
 
 @router.post("/join")
 def join(request: JoinRequest, db: Session = Depends(get_db)):
-    if not request.username:
-        adjectives = ["Calm", "Brave", "Gentle", "Hopeful", "Serene", "Caring", "Bright", "Strong", "Wise", "Kind"]
-        nouns      = ["Willow", "River", "Meadow", "Sunrise", "Forest", "Ocean", "Star", "Phoenix", "Eagle", "Lion"]
-        username   = f"{random.choice(adjectives)}{random.choice(nouns)}{random.randint(10, 99)}"
-    else:
-        username = request.username[:30]
+    username = request.username.strip()[:30]
+
+    if len(username) < 2:
+        raise HTTPException(status_code=400, detail="Username must be at least 2 characters")
+
+    if not username.replace(" ", "").replace("_", "").replace("-", "").isalnum():
+        raise HTTPException(status_code=400, detail="Username can only contain letters, numbers, hyphens and underscores")
 
     existing = db.query(User).filter(User.username == username).first()
     if existing:
         return {"username": username, "avatar": existing.avatar}
 
+    import random
     avatar = random.choice(AVATARS)
     user   = User(username=username, avatar=avatar)
     db.add(user)
     db.commit()
     return {"username": username, "avatar": avatar}
 
+@router.get("/check-username/{username}")
+def check_username(username: str, db: Session = Depends(get_db)):
+    existing = db.query(User).filter(User.username == username).first()
+    return {"available": existing is None}
+
 @router.get("/rooms")
 def get_rooms(db: Session = Depends(get_db)):
     rooms = db.query(Room).all()
     if not rooms:
         default_rooms = [
-            Room(name="General Support",     description="A safe space to talk about anything on your mind",      emoji="💬"),
-            Room(name="Drugs & Substances",  description="Struggling with alcohol, bhang or drugs? Talk here",   emoji="🌿"),
-            Room(name="Relationships",       description="Heartbreak, toxic relationships, family pressure",      emoji="💔"),
-            Room(name="Peer Pressure",       description="Feeling pressured by friends? You are not alone",      emoji="🤝"),
-            Room(name="Kuinama",             description="No food money? Share your struggles and find support",  emoji="🍽️"),
-            Room(name="Academic Pressure",   description="Exams, CATs, failing units, career confusion",         emoji="📚"),
-            Room(name="Loneliness",          description="Far from home, feeling isolated or lost",              emoji="🌙"),
-            Room(name="Wins & Gratitude",    description="Celebrate small victories together",                   emoji="🌟"),
+            Room(name="General Support",    description="A safe space to talk about anything",              emoji="💬"),
+            Room(name="Drugs & Substances", description="Struggling with alcohol, bhang or drugs?",         emoji="🌿"),
+            Room(name="Relationships",      description="Heartbreak, toxic relationships, family pressure", emoji="💔"),
+            Room(name="Peer Pressure",      description="Feeling pressured by friends? Not alone",         emoji="🤝"),
+            Room(name="Kuinama",            description="No food money? Share and find support here",       emoji="🍽️"),
+            Room(name="Academic Pressure",  description="Exams, CATs, failing units, career confusion",    emoji="📚"),
+            Room(name="Loneliness",         description="Far from home, feeling isolated or lost",         emoji="🌙"),
+            Room(name="Wins & Gratitude",   description="Celebrate small victories together",              emoji="🌟"),
         ]
         for r in default_rooms:
             db.add(r)
@@ -113,7 +119,6 @@ def get_messages(room_id: int, db: Session = Depends(get_db)):
 async def post_message(room_id: int, request: MessageRequest, db: Session = Depends(get_db)):
     if len(request.content.strip()) < 1:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
-
     msg = Message(
         room_id  = room_id,
         username = request.username,
@@ -122,14 +127,12 @@ async def post_message(room_id: int, request: MessageRequest, db: Session = Depe
     db.add(msg)
     db.commit()
     db.refresh(msg)
-
     await manager.broadcast(room_id, {
         "id":         msg.id,
         "username":   msg.username,
         "content":    msg.content,
         "created_at": str(msg.created_at)
     })
-
     return msg
 
 @router.websocket("/ws/{room_id}/{username}")

@@ -1,34 +1,40 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { joinPlatform } from '../api';
+import React, { createContext, useContext, useState } from 'react';
 
 interface UserContextType {
-  username: string;
-  avatar:   string;
-  loading:  boolean;
+  username:  string;
+  avatar:    string;
+  isJoined:  boolean;
+  join:      (username: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const UserContext = createContext<UserContextType>({
-  username: '', avatar: '🌱', loading: true
+  username: '', avatar: '🌱', isJoined: false,
+  join: async () => ({ success: false })
 });
 
 export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [username, setUsername] = useState('');
   const [avatar,   setAvatar]   = useState('🌱');
-  const [loading,  setLoading]  = useState(true);
+  const [isJoined, setIsJoined] = useState(false);
 
-  useEffect(() => {
-    const saved = localStorage.getItem('mb_username');
-    joinPlatform(saved || undefined)
-      .then(res => {
-        setUsername(res.data.username);
-        setAvatar(res.data.avatar);
-        localStorage.setItem('mb_username', res.data.username);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  const join = async (name: string) => {
+    try {
+      const { joinPlatform } = await import('../api');
+      const res = await joinPlatform(name);
+      setUsername(res.data.username);
+      setAvatar(res.data.avatar);
+      setIsJoined(true);
+      localStorage.setItem('mb_username', res.data.username);
+      localStorage.setItem('mb_avatar',   res.data.avatar);
+      return { success: true };
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || 'Something went wrong. Try again.';
+      return { success: false, error: msg };
+    }
+  };
 
   return (
-    <UserContext.Provider value={{ username, avatar, loading }}>
+    <UserContext.Provider value={{ username, avatar, isJoined, join }}>
       {children}
     </UserContext.Provider>
   );

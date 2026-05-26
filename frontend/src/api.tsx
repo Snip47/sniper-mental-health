@@ -34,23 +34,26 @@ export interface MoodEntry {
   created_at: string;
 }
 
-export const joinPlatform   = (username?: string) =>
+export const joinPlatform    = (username: string) =>
   API.post('/join', { username });
 
-export const getRooms       = () =>
+export const checkUsername   = (username: string) =>
+  API.get(`/check-username/${username}`);
+
+export const getRooms        = () =>
   API.get<Room[]>('/rooms');
 
-export const getMessages    = (roomId: number) =>
+export const getMessages     = (roomId: number) =>
   API.get<Message[]>(`/rooms/${roomId}/messages`);
 
-export const sendMessage    = (roomId: number, username: string, content: string) =>
+export const sendMessage     = (roomId: number, username: string, content: string) =>
   API.post(`/rooms/${roomId}/messages`, { username, content });
 
-export const aiChat         = (message: string, history: any[]) =>
+export const aiChat          = (message: string, history: any[]) =>
   API.post('/ai/chat', { message, history });
 
-export const logMood        = (username: string, mood: number, note?: string) =>
+export const logMood         = (username: string, mood: number, note?: string) =>
   API.post('/mood', { username, mood, note });
 
-export const getMoodHistory = (username: string) =>
+export const getMoodHistory  = (username: string) =>
   API.get<MoodEntry[]>(`/mood/${username}`);
