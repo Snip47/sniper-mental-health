@@ -6,8 +6,6 @@ from google.genai import types
 
 load_dotenv()
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-
 SYSTEM_PROMPT = """You are Sniper AI, a warm and caring mental health companion for Kenyan university students.
 
 You respond like a supportive older sibling who understands Kenyan student life deeply.
@@ -49,6 +47,12 @@ CRISIS_KEYWORDS = [
     "kujiua", "kumaliza maisha"
 ]
 
+def get_client():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY not set in environment variables")
+    return genai.Client(api_key=api_key)
+
 def check_crisis(text: str) -> bool:
     return any(keyword in text.lower() for keyword in CRISIS_KEYWORDS)
 
@@ -67,6 +71,8 @@ def clean_response(text: str) -> str:
 def chat_with_ai(message: str, history: list = []) -> str:
     if check_crisis(message):
         return get_crisis_response()
+
+    client = get_client()
 
     models_to_try = [
         "gemini-2.5-flash-lite",
