@@ -20,7 +20,7 @@ const AppContent: React.FC = () => {
     } else {
       setLoading(false);
     }
-  }, []);
+  }, [join]);
 
   if (loading) {
     return (
